@@ -1,0 +1,116 @@
+# =====================================================================
+# project_config.yaml — Single source of truth for the MVP configuration
+# =====================================================================
+
+project:
+  name: "Surface AQI and HCHO Hotspots over India"
+  version: "0.1.0-mvp"
+  author: "Aman"
+
+# ---- Study domain ---------------------------------------------------
+domain:
+  name: "indo_gangetic_plain"
+  # Project convention everywhere: (lon_min, lat_min, lon_max, lat_max)
+  bbox: [72.0, 21.0, 89.0, 32.0]
+  # Full India, for the Phase 7 expansion
+  bbox_india: [68.0, 6.0, 98.0, 38.0]
+
+# ---- Study period ---------------------------------------------------
+period:
+  start_date: "2023-11-01"
+  end_date: "2023-11-07"
+  n_days: 7
+  rationale: >
+    Covers post-monsoon stubble burning, the winter pollution maximum,
+    and minimal cloud contamination. Both objectives have signal here.
+
+# ---- Time conventions -----------------------------------------------
+time:
+  storage_timezone: "UTC"
+  day_key_timezone: "Asia/Kolkata"
+  overpass_window_utc: [7, 9]      # 12:30-14:30 IST
+  rationale: >
+    All timestamps stored as UTC; the join key is the IST calendar date,
+    because the CPCB AQI is defined on an IST calendar day.
+
+# ---- Collocation ----------------------------------------------------
+collocation:
+  satellite_radius_m: 10000        # set from the Phase 4 sensitivity test
+  satellite_radii_tested_m: [5000, 10000, 25000]
+  fire_radii_km: [50, 100, 200]
+  era5_method: "nearest"
+  min_pixels:
+    no2_col: 5
+    hcho_col: 5
+    co_col: 5
+    aod_055: 3
+
+# ---- CPCB quality control -------------------------------------------
+cpcb_qc:
+  stuck_run_records: 12            # 12 x 15 min = 3 hours
+  min_sub_hourly: 3                # of 4 fifteen-minute samples
+  min_hours_24: 16                 # CPCB completeness rule
+  min_hours_8: 6
+  min_windows_8h: 8
+  ceilings:                        # generous; fault detection, not smoothing
+    pm25: 1500.0
+    pm10: 3000.0
+    no2: 700.0
+    so2: 700.0
+    o3: 500.0
+    nh3: 1000.0
+    co: 60.0                       # mg/m3
+
+# ---- Satellite ------------------------------------------------------
+satellite:
+  s5p_qa_min:
+    no2: 0.75
+    hcho: 0.50
+    co: 0.50
+    so2: 0.50
+    o3: 0.50
+  gee_note: >
+    Earth Engine L3 collections are already qa-filtered (0.75 NO2,
+    0.50 others; O3 unfiltered). Do not filter twice.
+  gee_scale_m: 1113.2
+  native_resolution_km: [5.5, 3.5]
+  maiac_scale_factor: 0.001
+
+# ---- Fire -----------------------------------------------------------
+fire:
+  source: "VIIRS_SNPP_SP"
+  min_confidence: "n"              # l / n / h
+  vegetation_only: true            # type == 0
+  grid_resolution_deg: 0.1
+
+# ---- Meteorology ----------------------------------------------------
+meteorology:
+  dataset: "reanalysis-era5-single-levels"
+  grid_deg: 0.25
+  variables:
+    - 2m_temperature
+    - 2m_dewpoint_temperature
+    - surface_pressure
+    - 10m_u_component_of_wind
+    - 10m_v_component_of_wind
+    - boundary_layer_height
+    - total_precipitation
+    - surface_solar_radiation_downwards
+
+# ---- Modelling ------------------------------------------------------
+modelling:
+  random_seed: 42
+  target_pollutants: ["pm25", "pm10", "no2", "co", "o3"]
+  primary_target: "pm25"
+  cv_group_column: "metro_group"   # falls back to city if absent
+  cv_strategy: "grouped_and_temporal"
+  test_period: ["2024-01-01", "2024-01-31"]
+
+# ---- Paths ----------------------------------------------------------
+paths:
+  raw: "data/raw"
+  processed: "data/processed"
+  intermediate: "data/intermediate"
+  outputs: "outputs"
+  figures: "outputs/figures"
+  models: "outputs/models"

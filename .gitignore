@@ -1,0 +1,18 @@
+# Secrets / credentials
+map_key.txt
+aqi.cdsapirc
+.cdsapirc
+*.env
+
+# Raw/intermediate data (1.3GB+, reproducible via src/data_acquisition/*)
+data/
+
+# Stray nested git repo (no tracked content, likely accidental)
+include/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor
+.vscode/

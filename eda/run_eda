@@ -1,0 +1,104 @@
+"""
+run_eda.py — Execute the full exploratory analysis and write a report.
+
+Usage
+-----
+    python -m src.eda.run_eda \
+        --master data/processed/master_features.csv \
+        --stations data/raw/cpcb/stations.csv \
+        --outdir outputs/eda
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from src.eda.eda_distributions import describe_all, flag_implausible, relationship_sanity
+from src.eda.eda_missingness import (missingness_by_column, informative_missingness,
+                                     missingness_by_month, missingness_by_station)
+from src.eda.eda_relationships import (pair_correlations, stratified_correlation,
+                                       seasonal_correlation, regional_correlation,
+                                       variance_explained_by_grouping,
+                                       temporal_mismatch_ceiling)
+from src.eda.eda_collinearity import correlation_matrix, compute_vif, suggest_feature_pruning
+
+LOGGER = logging.getLogger(__name__)
+
+KEY_COLUMNS = ["pm25", "pm10", "no2", "co", "o3", "no2_col", "hcho_col",
+               "co_col", "aod_055", "blh_daily", "t2m_daily", "rh_daily",
+               "wind_speed_daily", "fire_count_100km"]
+
+
+def run(master_path: str, stations_path: str, outdir: str) -> dict:
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    df = pd.read_csv(master_path)
+    LOGGER.info("Loaded %d rows, %d columns, %d stations.",
+                len(df), df.shape[1], df["station_id"].nunique())
+
+    results = {}
+
+    LOGGER.info("--- 1. Distributions ---")
+    describe_all(df).to_csv(out / "01_distributions.csv")
+    plaus = flag_implausible(df); plaus.to_csv(out / "02_plausibility.csv", index=False)
+    results["physical_problems"] = relationship_sanity(df)
+
+    LOGGER.info("--- 2. Missingness ---")
+    missingness_by_column(df).to_csv(out / "03_missing_by_column.csv")
+    missingness_by_month(df, KEY_COLUMNS).to_csv(out / "04_missing_by_month.csv")
+    missingness_by_station(df, KEY_COLUMNS).to_csv(out / "05_missing_by_station.csv")
+    results["informative_missingness"] = [
+        informative_missingness(df, f, "pm25")
+        for f in ("no2_col", "aod_055", "hcho_col") if f in df.columns
+    ]
+
+    LOGGER.info("--- 3. Relationships ---")
+    pair_correlations(df).to_csv(out / "06_pair_correlations.csv", index=False)
+    if {"aod_055", "pm25", "blh_daily"} <= set(df.columns):
+        stratified_correlation(df, "aod_055", "pm25", "blh_daily").to_csv(
+            out / "07_aod_pm25_by_blh.csv", index=False)
+    if {"no2_col", "no2"} <= set(df.columns):
+        seasonal_correlation(df, "no2_col", "no2").to_csv(
+            out / "08_no2_seasonal.csv", index=False)
+        regional_correlation(df, "no2_col", "no2").to_csv(
+            out / "09_no2_regional.csv", index=False)
+
+    LOGGER.info("--- 4. Structure ---")
+    variance_explained_by_grouping(df, "pm25").to_csv(
+        out / "10_variance_by_group.csv", index=False)
+    results["temporal_ceiling"] = temporal_mismatch_ceiling(df)
+
+    LOGGER.info("--- 5. Collinearity ---")
+    feature_cols = [c for c in df.columns
+                    if c not in ("date", "station_id", "city", "state", "metro_group")
+                    and df[c].dtype.kind in "fi"]
+    corr, pairs = correlation_matrix(df, feature_cols)
+    corr.to_csv(out / "11_correlation_matrix.csv")
+    pairs.to_csv(out / "12_collinear_pairs.csv", index=False)
+    compute_vif(df, KEY_COLUMNS).to_csv(out / "13_vif.csv", index=False)
+    results["suggested_drops"] = suggest_feature_pruning(pairs)
+
+    LOGGER.info("EDA complete. %d files written to %s", len(list(out.glob('*.csv'))), out)
+    return results
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description="Run the full EDA suite.")
+    p.add_argument("--master", default="data/processed/master_features.csv")
+    p.add_argument("--stations", default="data/raw/cpcb/stations.csv")
+    p.add_argument("--outdir", default="outputs/eda")
+    p.add_argument("--log-level", default="INFO")
+    args = p.parse_args(argv)
+
+    logging.basicConfig(level=getattr(logging, args.log_level.upper(), logging.INFO),
+                        format="%(asctime)s | %(levelname)-8s | %(message)s")
+    run(args.master, args.stations, args.outdir)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
