@@ -1,0 +1,69 @@
+# Conda environment for the Surface AQI / HCHO hotspot project.
+#
+#   conda env create -f environment.yml
+#   conda activate aqi
+#   python tests/test_environment.py
+#
+# Regenerate after any change so the environment stays reproducible:
+#   conda env export --no-builds > environment.yml
+
+name: aqi
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.11
+
+  # ---- Core scientific stack (ESSENTIAL) ----
+  - numpy>=1.24
+  - pandas>=2.0
+  - scipy>=1.11
+  - matplotlib>=3.7
+
+  # ---- Scientific data formats (ESSENTIAL) ----
+  # xarray is the single highest-leverage library in this project.
+  - xarray>=2023.8
+  - netcdf4>=1.6
+  - h5netcdf>=1.2
+  - h5py>=3.9
+  - dask>=2023.8          # open_mfdataset over many ERA5 months
+  - bottleneck            # faster rolling/resample in xarray
+  - cftime
+
+  # ---- Geospatial (ESSENTIAL for Phase 7 maps) ----
+  - geopandas>=0.14
+  - rasterio>=1.3
+  - rioxarray>=0.15
+  - shapely>=2.0
+  - pyproj>=3.6
+  - cartopy>=0.22
+  - fiona
+
+  # ---- Machine learning (ESSENTIAL) ----
+  - scikit-learn>=1.3
+  - joblib>=1.3
+
+  # ---- Data access (ESSENTIAL) ----
+  - earthengine-api>=0.1.370
+  - requests>=2.31
+  - pyyaml>=6.0
+
+  # ---- Notebooks and tooling ----
+  - jupyterlab>=4.0
+  - ipykernel
+  - tqdm
+  - pytest>=7.4
+
+  # ---- Optional but recommended ----
+  - xgboost>=2.0          # usually ties or beats HistGradientBoosting
+  - seaborn>=0.13         # nicer default styling for some figures
+  - statsmodels>=0.14     # partial correlation, formal tests in Phase 12
+  - scikit-learn-intelex  # CPU speedup on Intel; harmless elsewhere
+
+  - pip
+  - pip:
+      - cdsapi>=0.6.1     # ERA5; conda-forge build can lag
+      - geemap>=0.29      # interactive GEE maps in notebooks
+      - hdbscan>=0.8.33   # Phase 9 clustering hotspot method
+      - pyhdf             # INSAT-3D HDF4, only if you use MOSDAC

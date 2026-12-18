@@ -1,18 +1,65 @@
-# Secrets / credentials
-map_key.txt
-aqi.cdsapirc
+# ---- Data: never committed, always reproducible from manifests ----
+data/raw/**
+data/intermediate/**
+data/processed/**
+!data/**/.gitkeep
+# The three hand-made files ARE tracked:
+!data/raw/cpcb/stations.csv
+!data/raw/cpcb/download_log.csv
+
+# ---- Outputs: regenerable ----
+outputs/**
+!outputs/**/.gitkeep
+
+# ---- Large binary formats ----
+*.nc
+*.nc4
+*.hdf
+*.h5
+*.he5
+*.tif
+*.tiff
+*.grib
+*.grb
+*.zip
+*.tar.gz
+*.joblib
+*.pkl
+
+# ---- Credentials: NEVER commit ----
 .cdsapirc
-*.env
+*.key
+*.pem
+.env
+credentials.json
+service_account*.json
 
-# Raw/intermediate data (1.3GB+, reproducible via src/data_acquisition/*)
-data/
-
-# Stray nested git repo (no tracked content, likely accidental)
-include/
-
-# Python
+# ---- Python ----
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.Python
 
-# Editor
+# ---- Jupyter ----
+.ipynb_checkpoints/
+notebooks/**/*.nbconvert.ipynb
+
+# ---- Tooling ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Editors / OS ----
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
